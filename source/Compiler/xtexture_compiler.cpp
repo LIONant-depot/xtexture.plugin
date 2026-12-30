@@ -884,10 +884,22 @@ struct implementation final : xtexture_compiler::instance
 
             Data[0].m_Value = 0;
 
+            // A grey picture (one channel, R8: a grey-only PNG, JPG or TGA) is grey in all three channels - not red with no green or blue, which
+            // is what reading its one channel as R gave (2026-12-31: a grey colour picture drew red). Data maps read R alone, which is unchanged
+            const bool bGrey = Bitmap.getFormat() == xbitmap::format::R8;
             for (auto i = 0u; i < nPixels; ++i)
             {
-                const std::uint32_t D = *reinterpret_cast<const std::uint32_t*>(pBitmapData);
-                *pData = xcolori{ D, ColorFmt };
+                if (bGrey)
+                {
+                    const auto v = static_cast<std::uint8_t>(*pBitmapData);
+                    pData->m_R = pData->m_G = pData->m_B = v; pData->m_A = 0xff;
+                }
+                else
+                {
+                    std::uint32_t D = 0;
+                    std::memcpy(&D, pBitmapData, BytesPerPixel);      // (only this pixel's bytes: a 4-byte read ran past the last pixel)
+                    *pData = xcolori{ D, ColorFmt };
+                }
 
                 pData++;
                 pBitmapData += BytesPerPixel;
